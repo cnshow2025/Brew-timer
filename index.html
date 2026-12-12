@@ -309,6 +309,15 @@
         <span class="block-value" id="doseValue"></span>
       </div>
       <div class="chips" id="doseChips"></div>
+      <div class="field" id="doseCustomRow" hidden>
+        <span class="field-label">自訂粉重</span>
+        <span class="stepper">
+          <button type="button" data-d="-1" aria-label="減少">−</button>
+          <input type="number" id="doseInput" min="5" max="50" step="0.5" inputmode="decimal" aria-label="自訂粉重克數">
+          <button type="button" data-d="1" aria-label="增加">+</button>
+          <span class="unit">g</span>
+        </span>
+      </div>
     </div>
 
     <div class="block">
@@ -359,6 +368,7 @@
   var PHASE  = { pour:"注水", wait:"等待" };
   var KEY = "hourglass-brew-v3";
   var MIN = 0, MAX = 600, STEP = 5;
+  var DOSE_MIN = 5, DOSE_MAX = 50;      // 自訂粉重範圍（克，可到 0.5）
 
   // 依「累計克數」定義每個配方的注水目標
   function evenCums(dose, total, n){
@@ -415,6 +425,7 @@
 
   // ── 設定值 ──
   var dose = 18, ratio = 15, recipeId = "three";
+  var doseCustom = false;   // 粉重是否為自訂值
   var customStages = cloneStages(DEFAULT_CUSTOM);
   var waterSfx = true;   // 注水時的背景水聲
   var stages = [];      // 目前生效的段落
@@ -435,6 +446,8 @@
   var settings    = document.getElementById("settings");
   var summaryLine = document.getElementById("summaryLine");
   var doseChips   = document.getElementById("doseChips");
+  var doseCustomRow = document.getElementById("doseCustomRow");
+  var doseInput   = document.getElementById("doseInput");
   var ratioChips  = document.getElementById("ratioChips");
   var recipeChips = document.getElementById("recipeChips");
   var doseValue   = document.getElementById("doseValue");
@@ -490,14 +503,14 @@
   function totalSec(){
     return stages.reduce(function(a,s){ return a + s.pour + s.wait; }, 0);
   }
-  function totalWater(){ return dose * ratio; }
+  function totalWater(){ return Math.round(dose * ratio); }
   function isCustom(){ return recipeId === "custom"; }
 
   // ── 儲存 ──
   function save(){
     try{
       localStorage.setItem(KEY, JSON.stringify({
-        dose:dose, ratio:ratio, recipe:recipeId, custom:customStages, sfx:waterSfx
+        dose:dose, doseCustom:doseCustom, ratio:ratio, recipe:recipeId, custom:customStages, sfx:waterSfx
       }));
     }catch(e){}
   }
@@ -507,7 +520,11 @@
       if (!raw) return;
       var d = JSON.parse(raw);
       if (typeof d.sfx === "boolean") waterSfx = d.sfx;
-      if (DOSES.indexOf(d.dose) >= 0) dose = d.dose;
+      if (d.doseCustom === true && typeof d.dose === "number" &&
+          d.dose >= DOSE_MIN && d.dose <= DOSE_MAX){
+        dose = Math.round(d.dose * 2) / 2;
+        doseCustom = true;
+      } else if (DOSES.indexOf(d.dose) >= 0) dose = d.dose;
       if (RATIOS.indexOf(d.ratio) >= 0) ratio = d.ratio;
       if (typeof d.recipe === "string" && recipeOf(d.recipe).id === d.recipe) recipeId = d.recipe;
       if (Array.isArray(d.custom) && d.custom.length){
@@ -1014,6 +1031,10 @@
       b.addEventListener("click", function(){ setDose(g); });
       doseChips.appendChild(b);
     });
+    var cb = document.createElement("button");
+    cb.type = "button"; cb.className = "chip"; cb.dataset.dose = "custom"; cb.textContent = "自訂";
+    cb.addEventListener("click", setDoseCustom);
+    doseChips.appendChild(cb);
     ratioChips.innerHTML = "";
     RATIOS.forEach(function(r){
       var b = document.createElement("button");
@@ -1039,8 +1060,11 @@
     sfxToggle.classList.toggle("on", waterSfx);
     sfxToggle.setAttribute("aria-pressed", waterSfx ? "true" : "false");
     [].forEach.call(doseChips.children, function(b){
-      b.classList.toggle("on", +b.dataset.dose === dose);
+      b.classList.toggle("on", b.dataset.dose === "custom"
+        ? doseCustom : (!doseCustom && +b.dataset.dose === dose));
     });
+    doseCustomRow.hidden = !doseCustom;
+    doseInput.value = dose;
     [].forEach.call(ratioChips.children, function(b){
       b.classList.toggle("on", +b.dataset.ratio === ratio);
     });
@@ -1055,8 +1079,27 @@
   }
   function setDose(g){
     if (running) return;
-    dose = g; save(); computeCums(); syncChips(); render();
+    dose = g; doseCustom = false; save(); computeCums(); syncChips(); render();
   }
+  function setDoseCustom(){          // 切到自訂：沿用目前克數，再自行調整
+    if (running) return;
+    doseCustom = true; save(); computeCums(); syncChips(); render();
+  }
+  function applyDoseCustom(v){
+    if (running){ syncChips(); return; }
+    dose = clamp(Math.round(v * 2) / 2, DOSE_MIN, DOSE_MAX);
+    doseCustom = true;
+    save(); computeCums(); syncChips(); render();
+  }
+  doseInput.addEventListener("change", function(){
+    var v = parseFloat(doseInput.value);
+    applyDoseCustom(isNaN(v) ? dose : v);
+  });
+  [].forEach.call(doseCustomRow.querySelectorAll(".stepper button"), function(b){
+    b.addEventListener("click", function(){
+      applyDoseCustom(dose + parseInt(b.dataset.d, 10));
+    });
+  });
   function setRatio(r){
     if (running) return;
     ratio = r; save(); computeCums(); syncChips(); render();
