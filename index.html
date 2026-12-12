@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#EFE9DC">
+<meta name="theme-color" content="#E2E6E7">
 <title>手沖咖啡計時器</title>
 <meta name="description" content="四種沖法的分段注水計時，顯示累計克數與剩餘秒數，可對照電子秤使用。">
 <meta property="og:type" content="website">
@@ -15,19 +15,35 @@
 <meta name="twitter:description" content="四種沖法的分段注水計時，顯示累計克數與剩餘秒數，可對照電子秤使用。">
 <style>
   :root{
-    --paper:#EFE9DC;
-    --paper-2:#E6DFCF;
-    --paper-top:#F4EFE4;
-    --ink:#2B2723;
-    --ink-soft:#7C7466;
-    --hair:#CFC6B2;
-    --brew-deep:#6B4226;
+    /* 檯面與不鏽鋼 */
+    --bg:#E2E6E7;
+    --paper:#F4F6F6;
+    --ink:#1F2528;
+    --ink-soft:#576268;
+    --hair:#BDC5C8;
+    --steel:#8E989D;
+    --glass:#9FAAAE;
+    --plate:#C5CCCF;
+    --plate-edge:#A9B2B6;
+    --track-pour:#A8B1B5;
+    --track-wait:#CDD3D5;
+    /* 咖啡 */
+    --brew-deep:#5E3A22;
     --brew-pour:#5C3A22;
     --brew-wait:#9C6B45;
-    --grounds:#3E2A1B;
-    --steel:#9A9384;
-    --moss:#4F6152;
-    --glass:#B9B2A1;
+    --grounds:#3A281B;
+    /* 銅：只留給「正在注水」 */
+    --copper:#A9562A;
+    --copper-text:#8F4520;
+    --copper-lit:#E59A63;
+    /* 秤面 */
+    --face:#1F2528;
+    --face-line:#353D41;
+    --face-text:#F1F4F4;
+    --face-dim:#93A0A5;
+
+    --num:"DIN Alternate","Bahnschrift","Roboto Condensed","Roboto",
+          -apple-system,"Helvetica Neue",system-ui,sans-serif;
   }
 
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -36,45 +52,52 @@
   html,body{height:100%}
   body{
     margin:0;
-    background:var(--paper-top);
+    background:var(--bg);
     color:var(--ink);
-    font-family:"Songti TC","Noto Serif CJK TC","Noto Serif TC","Source Han Serif TC",
-                "Iowan Old Style",Georgia,serif;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",
+                "Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
     display:flex;
     justify-content:center;
     padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   }
-  body::after{  /* 紙纖維 */
-    content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;
-    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
-  }
 
   .wrap{
-    width:100%;max-width:520px;min-height:100vh;
-    padding:26px 20px 34px;
-    display:flex;flex-direction:column;gap:20px;
-    position:relative;z-index:1;
+    width:100%;max-width:480px;min-height:100vh;
+    padding:12px 18px 28px;
+    display:flex;flex-direction:column;gap:16px;
+  }
+  .sr-only{
+    position:absolute;width:1px;height:1px;margin:-1px;padding:0;
+    overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
   }
 
-  header{text-align:center}
-  .eyebrow{
-    margin:0 0 6px;font-size:11px;letter-spacing:.42em;text-indent:.42em;
-    color:var(--ink-soft);font-family:"Iowan Old Style",Georgia,serif;
-  }
-  h1{margin:0;font-size:26px;font-weight:500;letter-spacing:.28em;text-indent:.28em}
-  .rule{height:1px;background:var(--hair);margin:14px auto 12px;width:64px}
+  /* ── 頂端：目前的沖煮設定 ── */
   .summary{
-    display:block;margin:0 auto;padding:4px 6px;
-    background:none;border:none;cursor:pointer;font-family:inherit;
-    font-size:12px;letter-spacing:.14em;color:var(--ink-soft);
-    font-variant-numeric:tabular-nums;
+    display:flex;align-items:baseline;gap:12px;width:100%;
+    padding:8px 0 10px;background:none;border:none;
+    border-bottom:1px solid var(--hair);
+    text-align:left;color:var(--ink-soft);
   }
-  .summary:active{color:var(--ink)}
+  .summary b{font-size:16px;font-weight:700;color:var(--ink);letter-spacing:.04em}
+  .summary span{
+    font-family:var(--num);font-variant-numeric:tabular-nums;font-size:15px;
+    white-space:nowrap;
+  }
+  .summary em{margin-left:auto;font-style:normal;font-size:13px;color:var(--copper-text)}
+  .summary.is-locked{cursor:default}
+  .summary.is-locked em{visibility:hidden}
 
-  /* ── 左：動畫　右：段落清單 ── */
-  .stage{display:grid;grid-template-columns:30% 70%;gap:12px;align-items:stretch}
-  .scene{display:flex;align-items:flex-start;justify-content:center}
-  .scene svg{width:100%;height:auto;max-width:170px;display:block}
+  /* ── 器具站在秤上：水壺 → 濾杯 → 分享壺 → 秤 ── */
+  .brewer{
+    --scene-h:clamp(230px,36vh,330px);
+    display:flex;flex-direction:column;align-items:center;
+  }
+  .scene{
+    height:var(--scene-h);
+    margin-bottom:calc(var(--scene-h) * -0.066);   /* 讓分享壺底貼在秤盤上 */
+  }
+  .scene svg{height:100%;width:auto;display:block;overflow:visible}
   .kettle{
     transform-box:view-box;transform-origin:93px 40px;
     transition:transform .55s cubic-bezier(.4,.1,.2,1);
@@ -89,150 +112,148 @@
     75%    {transform:translate(0,2.5px)}
   }
 
-  .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-  .step{
-    border-left:2px solid var(--hair);padding:7px 0 7px 9px;
-    transition:border-color .4s,opacity .4s;
+  .plate{
+    width:100%;height:12px;
+    background:var(--plate);
+    border-bottom:2px solid var(--plate-edge);
+    border-radius:7px 7px 3px 3px;
   }
-  .done-note .step-name{color:var(--moss)}
-  .step.is-active{border-left-color:var(--moss)}
-  .step-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-  .step-name{font-size:14px;letter-spacing:.1em;color:var(--ink)}
-  .step.is-active .step-name{color:var(--moss)}
-  .step-time{
-    font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums;
-    font-family:"Iowan Old Style",Georgia,serif;
+  .face{
+    width:calc(100% - 16px);
+    background:var(--face);color:var(--face-text);
+    border-radius:4px 4px 20px 20px;
+    padding:14px 18px 15px;
   }
-  .step-state{
-    display:inline-block;margin-left:6px;font-size:10px;letter-spacing:.1em;
-    color:var(--ink-soft);
+  .ro-top{
+    display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    font-size:14px;color:var(--face-dim);
   }
-  .step.is-active .step-state{color:var(--moss)}
-  .step-hint{
-    margin:3px 0 0;font-size:11px;line-height:1.6;color:var(--ink-soft);
-    letter-spacing:.02em;
+  .ro-status{color:var(--face-text);font-weight:600;letter-spacing:.06em}
+  .face[data-state="pour"] .ro-status{color:var(--copper-lit)}
+  .ro-count{font-family:var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ro-main{
+    display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
+    margin-top:10px;
   }
-  .step-water{color:var(--brew-deep);font-variant-numeric:tabular-nums}
-  .step.is-active .step-hint{line-height:1.45}
-  .step.is-active .step-water{
-    font-size:21px;font-weight:600;letter-spacing:0;
-    font-family:"Iowan Old Style",Georgia,serif;
+  .ro-block{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .ro-block.right{align-items:flex-end}
+  .ro-cap{font-size:13px;color:var(--face-dim);letter-spacing:.04em}
+  .face[data-state="pour"] .ro-block:first-child .ro-cap{color:var(--copper-lit)}
+  .ro-val{
+    font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:700;
+    font-size:clamp(50px,17vw,80px);line-height:1;white-space:nowrap;
   }
-  .subs{display:flex;flex-direction:column;gap:1px;margin-top:4px}
-  .sub{
-    display:flex;align-items:baseline;gap:6px;
-    font-variant-numeric:tabular-nums;color:var(--ink-soft);
-    transition:color .3s;
+  .ro-val small{
+    font-size:.3em;font-weight:500;margin-left:.22em;color:var(--face-dim);
   }
-  .sub-label{font-size:11px;letter-spacing:.14em;white-space:nowrap}
-  .sub-time{font-size:13px;font-family:"Iowan Old Style",Georgia,serif;line-height:1.3}
-  .sub.on{color:var(--moss)}
-  .sub.on .sub-time{font-size:26px;letter-spacing:.02em;line-height:1.15}
-  .sub.off{opacity:.35}
+  .ro-sub{
+    display:flex;justify-content:space-between;gap:12px;
+    margin:13px 0 0;padding-top:10px;border-top:1px solid var(--face-line);
+    font-size:13px;color:var(--face-dim);
+  }
+  .ro-sub b{
+    font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:600;
+    font-size:15px;color:var(--face-text);margin-left:.3em;
+  }
 
-  /* ── 左欄底部的累計計時 ── */
-  .scene-col{display:flex;flex-direction:column;align-items:center;gap:2px}
-  .elapsed{
-    margin:8px 0 0;font-size:15px;letter-spacing:.02em;color:var(--ink);
-    font-variant-numeric:tabular-nums;white-space:nowrap;
-    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  /* ── 段落進度軸：寬度依秒數，深色段是注水、淺色段是靜置 ── */
+  .axis{list-style:none;margin:2px 0 0;padding:0;display:flex;gap:4px}
+  .seg{flex:1 1 0;min-width:40px;display:flex;flex-direction:column;gap:2px}
+  .seg-track{
+    position:relative;height:8px;border-radius:4px;overflow:hidden;margin-bottom:5px;
   }
-  .elapsed-g{margin-left:7px;color:var(--brew-deep)}
-
-  /* ── 下半部：按鈕與設定 ── */
-  .lower{
-    flex:1;
-    margin:10px -20px -34px;
-    padding:22px 20px 34px;
-    background:var(--paper-2);
-    box-shadow:0 0 0 100vmax var(--paper-2);
-    clip-path:inset(0 -100vmax);
-    display:flex;flex-direction:column;gap:20px;
+  .seg-fill{position:absolute;top:0;bottom:0;left:0;width:0;background:var(--ink)}
+  .seg.is-pour .seg-fill{background:var(--copper)}
+  .seg-name{font-size:13px;color:var(--ink-soft);white-space:nowrap}
+  .seg-g{
+    font-family:var(--num);font-variant-numeric:tabular-nums;font-size:14px;
+    color:var(--ink-soft);white-space:nowrap;
   }
+  .seg.is-active .seg-name{color:var(--ink);font-weight:700}
+  .seg.is-active .seg-g{color:var(--ink)}
+  .seg.is-done .seg-name,.seg.is-done .seg-g{opacity:.55}
 
   /* ── 控制 ── */
-  .controls{display:flex;justify-content:center;align-items:center;gap:12px}
+  .controls{display:flex;gap:10px}
   button{
-    font-family:inherit;cursor:pointer;border-radius:2px;
+    font-family:inherit;cursor:pointer;
     transition:background .2s,color .2s,border-color .2s,opacity .2s;
   }
-  button:focus-visible{outline:2px solid var(--moss);outline-offset:3px}
+  button:focus-visible{outline:2px solid var(--copper);outline-offset:3px}
   .primary{
-    background:var(--ink);color:var(--paper);border:1px solid var(--ink);
-    padding:13px 40px;font-size:15px;letter-spacing:.3em;text-indent:.3em;
+    flex:1;height:56px;border:none;border-radius:14px;
+    background:var(--ink);color:#fff;
+    font-size:18px;font-weight:700;letter-spacing:.12em;
   }
-  .primary:active{background:#413a32}
+  .primary:active{background:#353D41}
   .ghost{
-    background:transparent;color:var(--ink-soft);border:1px solid var(--hair);
-    padding:13px 18px;font-size:14px;letter-spacing:.2em;text-indent:.2em;
+    height:56px;padding:0 18px;border-radius:14px;
+    background:transparent;color:var(--ink);border:1.5px solid var(--hair);
+    font-size:15px;
   }
-  .ghost:active{background:rgba(0,0,0,.04)}
+  .ghost:active{background:rgba(0,0,0,.05)}
   .ghost:disabled{opacity:.35;cursor:default}
-  .icon{padding:13px 14px;text-indent:0;letter-spacing:0;font-size:16px}
 
   /* ── 設定 ── */
   .settings{
     border-top:1px solid var(--hair);padding-top:18px;
-    display:flex;flex-direction:column;gap:18px;
+    display:flex;flex-direction:column;gap:20px;
   }
-  .set-title{margin:0;font-size:12px;letter-spacing:.3em;color:var(--ink-soft)}
-  .block{display:flex;flex-direction:column;gap:8px}
-  .block-head{display:flex;justify-content:space-between;align-items:baseline}
-  .block-label{font-size:12px;letter-spacing:.24em;color:var(--ink-soft)}
+  .set-title{margin:0;font-size:14px;font-weight:700;color:var(--ink)}
+  .block{display:flex;flex-direction:column;gap:9px}
+  .block-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .block-label{font-size:14px;font-weight:700;color:var(--ink)}
   .block-value{
-    font-size:12px;letter-spacing:.1em;color:var(--brew-deep);
-    font-variant-numeric:tabular-nums;font-family:"Iowan Old Style",Georgia,serif;
+    font-family:var(--num);font-variant-numeric:tabular-nums;
+    font-size:14px;color:var(--ink-soft);
   }
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip{
-    border:1px solid var(--hair);background:transparent;color:var(--ink-soft);
-    padding:7px 12px;font-size:13px;letter-spacing:.06em;
-    font-variant-numeric:tabular-nums;
+    min-height:40px;padding:0 14px;border-radius:9px;
+    border:1.5px solid var(--hair);background:transparent;color:var(--ink);
+    font-size:14px;font-variant-numeric:tabular-nums;
   }
-  .chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-  .recipe-note{margin:2px 0 0;font-size:11px;line-height:1.7;color:var(--ink-soft);letter-spacing:.04em}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .recipe-note{margin:2px 0 0;font-size:13px;line-height:1.7;color:var(--ink-soft)}
 
   .srow{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--hair)}
   .srow:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
   .srow-head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
   .srow-head input[type=text]{
-    font-family:inherit;font-size:15px;color:var(--ink);
-    background:transparent;border:none;border-bottom:1px solid var(--hair);
-    padding:6px 2px;flex:1;min-width:0;letter-spacing:.12em;
+    font-family:inherit;font-size:15px;font-weight:600;color:var(--ink);
+    background:transparent;border:none;border-bottom:1.5px solid var(--hair);
+    border-radius:0;padding:6px 2px;flex:1;min-width:0;
   }
   .srow-sum{
-    font-size:12px;color:var(--ink-soft);letter-spacing:.1em;
-    font-variant-numeric:tabular-nums;font-family:"Iowan Old Style",Georgia,serif;
+    font-family:var(--num);font-variant-numeric:tabular-nums;
+    font-size:13px;color:var(--ink-soft);white-space:nowrap;
   }
   .field{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
-  .field-label{font-size:13px;letter-spacing:.18em;color:var(--ink-soft);white-space:nowrap}
+  .field-label{font-size:14px;color:var(--ink-soft);white-space:nowrap}
   .field-label i{
-    display:inline-block;width:8px;height:8px;border-radius:50%;
-    margin-right:8px;vertical-align:1px;
+    display:inline-block;width:14px;height:6px;border-radius:3px;
+    margin-right:8px;vertical-align:2px;
   }
-  .dot-pour{background:var(--brew-pour)}
-  .dot-wait{background:var(--brew-wait)}
-  .stepper{display:flex;align-items:center;gap:2px}
+  .dot-pour{background:var(--track-pour)}
+  .dot-wait{background:var(--track-wait)}
+  .stepper{display:flex;align-items:center;gap:4px}
   .stepper button{
-    background:transparent;border:1px solid var(--hair);color:var(--ink-soft);
-    width:34px;height:34px;font-size:16px;line-height:1;
+    width:40px;height:40px;border-radius:9px;
+    background:transparent;border:1.5px solid var(--hair);color:var(--ink);
+    font-size:18px;line-height:1;
   }
   .stepper input{
-    font-family:"Iowan Old Style",Georgia,serif;font-variant-numeric:tabular-nums;
-    width:54px;text-align:center;font-size:15px;color:var(--ink);
-    background:transparent;border:none;border-bottom:1px solid var(--hair);
-    padding:6px 0;-moz-appearance:textfield;
+    font-family:var(--num);font-variant-numeric:tabular-nums;
+    width:54px;text-align:center;font-size:17px;color:var(--ink);
+    background:transparent;border:none;border-bottom:1.5px solid var(--hair);
+    border-radius:0;padding:6px 0;-moz-appearance:textfield;
   }
   .stepper input::-webkit-outer-spin-button,
   .stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-  .unit{font-size:11px;color:var(--ink-soft);letter-spacing:.1em;width:22px}
+  .unit{font-size:13px;color:var(--ink-soft);width:22px}
   .locked{opacity:.45}
-  .note{margin:0;font-size:11px;line-height:1.7;color:var(--ink-soft);letter-spacing:.06em}
+  .note{margin:0;font-size:13px;line-height:1.7;color:var(--ink-soft)}
 
-  @media (max-width:340px){
-    .big{font-size:50px}
-    .primary{padding:12px 28px}
-  }
   @media (prefers-reduced-motion:reduce){
     #pourStream,#dripStream,.rig{animation:none!important}
     *{transition-duration:.01ms!important}
@@ -242,27 +263,37 @@
 <body>
 <main class="wrap">
 
-  <header>
-    <p class="eyebrow">POUR OVER</p>
-    <h1>注水計時</h1>
-    <div class="rule"></div>
-    <button class="summary" id="summaryLine" aria-label="開啟沖煮設定"></button>
-  </header>
+  <h1 class="sr-only">手沖咖啡計時器</h1>
+  <button class="summary" id="summaryLine" aria-label="開啟沖煮設定"></button>
 
-  <section class="stage">
-    <div class="scene-col">
-      <div class="scene" id="scene"></div>
-      <p class="elapsed" id="elapsedLine">00:00<span class="elapsed-g">0 g</span></p>
+  <section class="brewer">
+    <div class="scene" id="scene"></div>
+    <div class="plate"></div>
+    <div class="face" id="readout" data-state="idle">
+      <div class="ro-top">
+        <span class="ro-status" id="roStatus"></span>
+        <span class="ro-count" id="roCount"></span>
+      </div>
+      <div class="ro-main">
+        <div class="ro-block">
+          <span class="ro-cap" id="roCapG"></span>
+          <span class="ro-val"><span id="roG"></span><small>g</small></span>
+        </div>
+        <div class="ro-block right">
+          <span class="ro-cap" id="roCapT"></span>
+          <span class="ro-val" id="roT"></span>
+        </div>
+      </div>
+      <p class="ro-sub" id="elapsedLine"></p>
     </div>
-    <ol class="steps" id="stepList"></ol>
   </section>
 
-  <div class="lower">
+  <ol class="axis" id="stepList"></ol>
 
   <div class="controls">
     <button class="primary" id="startBtn">開始</button>
     <button class="ghost" id="resetBtn">重設</button>
-    <button class="ghost icon" id="gearBtn" aria-label="設定" aria-expanded="false">⚙</button>
+    <button class="ghost" id="gearBtn" aria-expanded="false">設定</button>
   </div>
 
   <section class="settings" id="settings" hidden>
@@ -311,8 +342,6 @@
       注水轉等待為單聲、段落切換為兩聲、結束為三聲，並伴隨震動（震動僅部分 Android 裝置支援）。
     </p>
   </section>
-
-  </div>
 
 </main>
 
@@ -409,6 +438,13 @@
   var recipeNote  = document.getElementById("recipeNote");
   var stageTitle  = document.getElementById("stageTitle");
   var sfxToggle   = document.getElementById("sfxToggle");
+  var readout     = document.getElementById("readout");
+  var roStatus    = document.getElementById("roStatus");
+  var roCount     = document.getElementById("roCount");
+  var roCapG      = document.getElementById("roCapG");
+  var roG         = document.getElementById("roG");
+  var roCapT      = document.getElementById("roCapT");
+  var roT         = document.getElementById("roT");
 
 
   // ── 工具 ──
@@ -429,6 +465,11 @@
     var t = Math.max(0, Math.floor(ms/1000));
     var m = Math.floor(t/60), s = t%60;
     return (m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+  }
+  function fmtShort(ms){
+    var t = Math.max(0, Math.ceil(ms/1000));
+    var m = Math.floor(t/60), s = t%60;
+    return m+":"+(s<10?"0":"")+s;
   }
   function elapsedMs(){
     var all = totalSec() * 1000;
@@ -619,52 +660,27 @@
     };
   }
 
-  // ── 右側段落清單 ──
+  // ── 段落進度軸 ──
   var rows = [];
-  function hintOf(i){
-    var s = stages[i], parts = [];
-    if (s.pour > 0) parts.push('繞圈注水至 <span class="step-water">' + cums[i] + ' g</span>');
-    else parts.push("不注水");
-    if (s.wait > 0) parts.push("靜置 " + s.wait + " 秒");
-    return parts.join("，");
-  }
-  var doneEl = null;
   function buildStepList(){
     stepListEl.innerHTML = "";
     rows = [];
-    stages.forEach(function(s, i){
+    stages.forEach(function(){
       var li = document.createElement("li");
-      li.className = "step";
+      li.className = "seg";
       li.innerHTML =
-        '<div class="step-head">' +
-          '<span><span class="step-name"></span><span class="step-state"></span></span>' +
-          '<span class="step-time"></span>' +
-        '</div>' +
-        '<p class="step-hint"></p>' +
-        '<div class="subs">' +
-          '<span class="sub" data-kind="pour"><span class="sub-label">注水</span>' +
-            '<span class="sub-time"></span></span>' +
-          '<span class="sub" data-kind="wait"><span class="sub-label">靜置</span>' +
-            '<span class="sub-time"></span></span>' +
-        '</div>';
+        '<div class="seg-track"><div class="seg-fill"></div></div>' +
+        '<span class="seg-name"></span>' +
+        '<span class="seg-g"></span>';
       stepListEl.appendChild(li);
       rows.push({
         root: li,
-        name: li.querySelector(".step-name"),
-        state: li.querySelector(".step-state"),
-        time: li.querySelector(".step-time"),
-        hint: li.querySelector(".step-hint"),
-        pour: li.querySelector('.sub[data-kind="pour"]'),
-        wait: li.querySelector('.sub[data-kind="wait"]'),
-        pourTime: li.querySelector('.sub[data-kind="pour"] .sub-time'),
-        waitTime: li.querySelector('.sub[data-kind="wait"] .sub-time')
+        track: li.querySelector(".seg-track"),
+        fill: li.querySelector(".seg-fill"),
+        name: li.querySelector(".seg-name"),
+        grams: li.querySelector(".seg-g")
       });
     });
-
-    doneEl = document.createElement("li");
-    doneEl.className = "step is-active done-note";
-    doneEl.hidden = true;
-    stepListEl.appendChild(doneEl);
   }
 
   // 落水動畫
@@ -842,53 +858,58 @@
     // 落下的水穿過透明的分享壺，一路滴到目前的液面
     scene.drip.setAttribute("y2", (LIQ_BOT - hAll - 1).toFixed(2));
 
-    // ── 右側清單 ──
+    // ── 秤面讀數 ──
+    var fresh = isFresh();
+    if (finished){
+      readout.dataset.state = "done";
+      roStatus.textContent = "沖煮完成";
+      roCount.textContent = "";
+      roCapG.textContent = "共注水";
+      roG.textContent = waterAll;
+      roCapT.textContent = "總時間";
+      roT.textContent = fmtShort(totalSec() * 1000);
+    } else {
+      readout.dataset.state = fresh ? "idle" : cur.kind;
+      roStatus.textContent = stages[cur.stage].name + "　" +
+        (fresh ? "尚未開始" : (running ? PHASE[cur.kind] + "中" : "已暫停"));
+      roCount.textContent = (cur.stage + 1) + " / " + stages.length;
+      roCapG.textContent = cur.kind === "pour" ? "注水至" : "維持在";
+      roG.textContent = cums[cur.stage];
+      roCapT.textContent = "剩餘";
+      roT.textContent = fmtShort(remainMs);
+    }
+
+    // ── 段落進度軸 ──
     for (var i=0;i<stages.length;i++){
-      var r = rows[i], s = stages[i];
+      var r = rows[i], s = stages[i], sec = stageSec(i);
       var isActive = (i === cur.stage) && !finished;
       var isDone = finished || i < cur.stage;
+      var split = sec > 0 ? (s.pour / sec * 100).toFixed(1) : "0";
 
+      r.root.style.flexGrow = Math.max(sec, 1);
+      r.track.style.background = "linear-gradient(to right,var(--track-pour) " + split +
+        "%,var(--track-wait) " + split + "%)";
+      r.fill.style.width = (progressOf(i) * 100).toFixed(1) + "%";
       r.name.textContent = s.name;
-      r.state.textContent = isDone ? "完成" : (isActive ? PHASE[cur.kind] + "中" : "待沖");
-      r.time.textContent = fmt(isDone ? 0 : stageRemainMs(i));
-      r.hint.innerHTML = hintOf(i);
-
-      (function(r, s, isActive, isDone){
-        ["pour","wait"].forEach(function(kind){
-          var el = r[kind], tEl = r[kind + "Time"], sec = s[kind];
-          var live = isActive && cur.kind === kind;
-          var passed = isDone || (isActive && cur.kind === "wait" && kind === "pour");
-          el.hidden = sec <= 0;
-          el.classList.toggle("on", live);
-          el.classList.toggle("off", passed && !live);
-          tEl.textContent = live ? fmt(remainMs) : (passed ? "00:00" : fmt(sec * 1000));
-        });
-      })(r, s, isActive, isDone);
-
+      r.grams.textContent = cums[i] + " g";
       r.root.classList.toggle("is-active", isActive);
+      r.root.classList.toggle("is-pour", isActive && cur.kind === "pour");
       r.root.classList.toggle("is-done", isDone);
-      r.root.hidden = isDone;          // 做完就收起來，後面的往上遞補
     }
 
-    if (doneEl){
-      doneEl.hidden = !finished;
-      if (finished){
-        doneEl.innerHTML =
-          '<div class="step-head"><span class="step-name">沖煮完成</span></div>' +
-          '<p class="step-hint">總時間 ' + fmt(totalSec()*1000) +
-          '，共 <span class="step-water">' + totalWater() + ' g</span></p>';
-      }
-    }
-
-    elapsedLine.innerHTML = fmtDown(elapsedMs()) +
-      '<span class="elapsed-g">' + Math.round(water) + ' g</span>';
+    elapsedLine.innerHTML =
+      '<span>秤上此刻約<b>' + Math.round(water) + ' g</b></span>' +
+      '<span>已過<b>' + fmtDown(elapsedMs()) + '</b></span>';
     syncWater();
 
     startBtn.textContent = finished ? "再沖一次" : (running ? "暫停" : (isFresh() ? "開始" : "繼續"));
     gearBtn.disabled = running;
-    summaryLine.textContent =
-      dose + " g · 1:" + ratio + " · " + recipeOf(recipeId).name +
-      " · " + totalWater() + " g · " + fmt(totalSec()*1000);
+    summaryLine.innerHTML =
+      '<b>' + recipeOf(recipeId).name + '</b>' +
+      '<span>' + dose + ' g</span><span>1:' + ratio + '</span>' +
+      '<span>' + totalWater() + ' g</span><span>' + fmtShort(totalSec()*1000) + '</span>' +
+      '<em>更改</em>';
+    summaryLine.classList.toggle("is-locked", running);
   }
 
   function isFresh(){
